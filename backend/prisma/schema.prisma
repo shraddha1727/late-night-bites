@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id           String      @id @default(cuid())
+  email        String      @unique
+  name         String
+  passwordHash String
+  role         String      @default("customer") // customer | restaurant
+  phone        String?
+  createdAt    DateTime    @default(now())
+  restaurant   Restaurant?
+  orders       Order[]
+  favorites    Favorite[]
+}
+
+model Restaurant {
+  id          String     @id @default(cuid())
+  ownerId     String     @unique
+  owner       User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String
+  area        String
+  city        String
+  cuisine     String
+  address     String     @default("")
+  closingTime String // "HH:MM" local time
+  imageUrl    String     @default("")
+  createdAt   DateTime   @default(now())
+  deals       Deal[]
+  orders      Order[]
+  favorites   Favorite[]
+}
+
+model Deal {
+  id                String     @id @default(cuid())
+  restaurantId      String
+  restaurant        Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  title             String
+  isSurpriseBag     Boolean    @default(false)
+  description       String     @default("")
+  originalPrice     Int // INR
+  discountedPrice   Int // INR
+  quantityTotal     Int
+  quantityAvailable Int
+  isVeg             Boolean    @default(true)
+  estWeightKg       Float      @default(0.4) // estimated kg per unit, used for "food saved"
+  windowStart       DateTime
+  windowEnd         DateTime
+  active            Boolean    @default(true)
+  imageUrl          String     @default("")
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  orders            Order[]
+
+  @@index([restaurantId])
+}
+
+model Order {
+  id              String     @id @default(cuid())
+  userId          String
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dealId          String
+  deal            Deal       @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  restaurantId    String
+  restaurant      Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  quantity        Int
+  unitPrice       Int
+  deliveryFee     Int        @default(0)
+  totalAmount     Int
+  fulfillment     String     @default("pickup") // pickup | delivery
+  deliveryAddress String?
+  status          String     @default("reserved") // reserved | ready | completed | cancelled
+  pickupCode      String
+  paymentMethod   String     @default("upi")
+  paymentStatus   String     @default("paid") // MOCK: always paid
+  paymentRef      String     @default("")
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([userId])
+  @@index([restaurantId])
+}
+
+model Favorite {
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@id([userId, restaurantId])
+}
